@@ -1,0 +1,355 @@
+{
+  "pullRequest": {
+    "owner": "udacity",
+    "repo": "cd14715-simple-todo-app",
+    "number": 1
+  },
+  "fileReviews": [
+    {
+      "file": "fixtures/clean-code.ts",
+      "codeQuality": {
+        "file": "fixtures/clean-code.ts",
+        "issues": [
+          {
+            "line": 24,
+            "severity": "medium",
+            "category": "security",
+            "description": "Email validation regex is overly simplistic and allows invalid email formats. The pattern /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/ does not validate RFC 5322 compliant email addresses and allows invalid formats like 'a@b.c'.",
+            "suggestion": "Use a more comprehensive email validation pattern or implement RFC 5322 compliant validation. For production, consider using a dedicated email validation library or service."
+          },
+          {
+            "line": 61,
+            "severity": "medium",
+            "category": "security",
+            "description": "ID generation uses Math.random() which is not cryptographically secure. Predictable IDs could pose security risks and may allow attackers to guess or enumerate user IDs.",
+            "suggestion": "Use crypto.randomUUID() for UUID v4 generation or crypto.randomBytes() for secure random bytes. Example: crypto.randomUUID() or `user_${crypto.randomBytes(12).toString('hex')}`"
+          },
+          {
+            "line": 51,
+            "severity": "low",
+            "category": "best-practice",
+            "description": "Input sanitization is inconsistent. The email field is not sanitized before saving, while the name field is. This creates inconsistent security posture and may allow unexpected characters in email field.",
+            "suggestion": "Either sanitize email input consistently with name, or add a comment explaining why email doesn't require sanitization (e.g., email validation is sufficient)."
+          },
+          {
+            "line": 73,
+            "severity": "low",
+            "category": "best-practice",
+            "description": "Database save operation is commented out without explanation. Additionally, there is no error handling around the saveUser() call in createUser() function.",
+            "suggestion": "Either implement proper error handling with try-catch or add a TODO comment explaining why the database operation is not yet implemented. Add appropriate error handling for production code."
+          },
+          {
+            "line": 69,
+            "severity": "low",
+            "category": "best-practice",
+            "description": "No explicit error handling for the saveUser() function call. If the database operation fails, the error will propagate uncaught.",
+            "suggestion": "Wrap the saveUser() call in try-catch block to handle potential database errors and provide meaningful error messages to callers."
+          }
+        ],
+        "overallScore": 82,
+        "summary": "The code demonstrates solid security practices with XSS prevention, parameterized queries, and input validation. However, it has moderate concerns: weak email validation regex that may not catch invalid formats, non-cryptographic ID generation using Math.random(), and inconsistent input sanitization between email and name fields. The overall structure and documentation are good, but these security-related issues should be addressed to improve the score above 85."
+      },
+      "testCoverage": {
+        "file": "fixtures/clean-code.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "fixtures/clean-code.ts:isValidEmail (line 20-23)",
+            "priority": "high",
+            "reasoning": "Email validation is a critical security and data quality concern. Without tests, invalid formats could pass through, leading to data integrity issues and potential security vulnerabilities. The regex pattern is non-trivial and requires boundary testing.",
+            "suggestedTest": "Test cases: (1) Valid emails: 'user@example.com', 'test.user@sub.domain.co.uk'; (2) Invalid emails: 'user@', '@example.com', 'user@.com', 'user name@example.com', 'user@example', 'user@@example.com'; (3) Edge cases: empty string, null, special characters"
+          },
+          {
+            "type": "function",
+            "location": "fixtures/clean-code.ts:sanitizeInput (line 29-37)",
+            "priority": "critical",
+            "reasoning": "XSS prevention is a critical security concern. The sanitization function handles dangerous characters. Without tests, it could fail to sanitize malicious input or introduce bugs during refactoring. All replacement patterns must be verified to work correctly.",
+            "suggestedTest": "Test cases: (1) HTML entities: '<script>', '>', '\"', \"'\"; (2) Combined: '<script>alert(\"xss\")</script>'; (3) Already sanitized: '&lt;'; (4) Multiple occurrences: '<<<>>>'; (5) Empty string; (6) Unicode and special chars"
+          },
+          {
+            "type": "function",
+            "location": "fixtures/clean-code.ts:createUser (line 42-66)",
+            "priority": "critical",
+            "reasoning": "This is the main business logic function with multiple validation branches, async operations, and security concerns. Without tests, all validation logic paths and error scenarios are uncovered. Edge cases around null/undefined handling, type coercion, and async behavior need verification.",
+            "suggestedTest": "Test cases: (1) Valid input: {email: 'valid@example.com', name: 'John'}; (2) Missing email: {email: '', name: 'John'}; (3) Missing name: {email: 'valid@example.com', name: ''}; (4) Both missing: {email: '', name: ''}; (5) Invalid email format: {email: 'invalid.com', name: 'John'}; (6) XSS in name: {email: 'valid@example.com', name: '<script>'}; (7) Null/undefined input; (8) Email case sensitivity (should be lowercase); (9) Verify saveUser called with correct params"
+          },
+          {
+            "type": "branch",
+            "location": "fixtures/clean-code.ts:createUser validation - line 45-47",
+            "priority": "critical",
+            "reasoning": "The null/empty string check uses falsy evaluation which may hide bugs. No tests verify the exact error message, error type, or behavior when only one field is missing vs both. Falsy checks with empty strings work, but no test ensures this is intentional behavior.",
+            "suggestedTest": "Test each missing field individually: (1) Only email missing throws 'Email and name are required'; (2) Only name missing throws same error; (3) Neither missing proceeds; (4) Verify error type is Error (not custom); (5) Test with undefined vs null vs empty string"
+          },
+          {
+            "type": "branch",
+            "location": "fixtures/clean-code.ts:createUser email validation - line 49-51",
+            "priority": "high",
+            "reasoning": "The email format validation delegates to isValidEmail. Without tests, it's unclear if the error message is appropriate or if the validation works for all formats. The specific error message should be verified.",
+            "suggestedTest": "Test cases: (1) Invalid format throws 'Invalid email format'; (2) Valid format proceeds to sanitization; (3) Edge case: extremely long email address; (4) Verify error type and message exactly"
+          },
+          {
+            "type": "branch",
+            "location": "fixtures/clean-code.ts:createUser sanitization - line 54",
+            "priority": "high",
+            "reasoning": "Sanitization is applied to name but not email. Without tests, it's unclear if this is intentional or a bug. The returned user object should contain the sanitized name.",
+            "suggestedTest": "Test cases: (1) Name contains HTML tags, verify returned user.name is sanitized; (2) Email contains HTML tags, verify returned user.email is not sanitized (kept as-is or should it be?); (3) Verify exact sanitization output matches expected values"
+          },
+          {
+            "type": "branch",
+            "location": "fixtures/clean-code.ts:createUser email lowercasing - line 56",
+            "priority": "medium",
+            "reasoning": "Email is converted to lowercase for normalization, but without tests it's unclear if this is intentional or if it causes issues with validation. The order matters: validation happens before lowercasing.",
+            "suggestedTest": "Test cases: (1) Uppercase email 'USER@EXAMPLE.COM' becomes 'user@example.com'; (2) Mixed case 'User@Example.Com' becomes 'user@example.com'; (3) Already lowercase stays lowercase"
+          },
+          {
+            "type": "function",
+            "location": "fixtures/clean-code.ts:generateId (line 72-74)",
+            "priority": "high",
+            "reasoning": "ID generation uses timestamp and random values. Without tests, it's unclear if IDs are truly unique, if the format is consistent, or if the random portion has sufficient entropy. ID collision is a potential risk.",
+            "suggestedTest": "Test cases: (1) Returns string starting with 'user_'; (2) Multiple calls generate different IDs; (3) Format matches expected pattern (regex: /^user_\\d+_[a-z0-9]{7}$/); (4) Random portion is properly generated; (5) Verify no collisions in 1000 rapid calls"
+          },
+          {
+            "type": "function",
+            "location": "fixtures/clean-code.ts:saveUser (line 80-85)",
+            "priority": "high",
+            "reasoning": "Database operation is async and currently commented out (mocked). Without tests, there's no verification that the parameterized query receives correct parameter order or that the user object is properly serialized. Edge cases around date serialization are untested.",
+            "suggestedTest": "Test cases: (1) Verify async function awaits correctly; (2) Verify query and params arrays are constructed correctly; (3) Verify parameter order matches query placeholders: [id, email, name, createdAt]; (4) Verify Date object is passed as-is for database handling; (5) Mock database call and verify it's invoked with correct parameters; (6) Test error handling if database call fails"
+          },
+          {
+            "type": "edge-case",
+            "location": "fixtures/clean-code.ts:createUser - Date handling",
+            "priority": "medium",
+            "reasoning": "The createdAt field is set to new Date() without tests verifying the timestamp is reasonable or that timezone handling is correct. No test ensures the date format is compatible with the database.",
+            "suggestedTest": "Test cases: (1) Verify createdAt is a Date object; (2) Verify createdAt is recent (within 1 second of test execution); (3) Verify date remains consistent before and after saveUser; (4) Test multiple calls don't share Date objects"
+          },
+          {
+            "type": "edge-case",
+            "location": "fixtures/clean-code.ts:sanitizeInput - Unicode and emoji handling",
+            "priority": "medium",
+            "reasoning": "The sanitizeInput function only handles ASCII HTML special characters. Unicode, emoji, and special Unicode characters are not tested. These may cause issues if stored in database or displayed in HTML.",
+            "suggestedTest": "Test cases: (1) Emoji: 'Hello 😊'; (2) Unicode chars: 'Café'; (3) Control characters: '\\x00\\x01'; (4) Verify these pass through unchanged (or are handled appropriately)"
+          },
+          {
+            "type": "edge-case",
+            "location": "fixtures/clean-code.ts:isValidEmail - Special RFC cases",
+            "priority": "medium",
+            "reasoning": "The email regex is simplified and may not handle RFC-compliant edge cases. Without tests, valid RFC emails like 'user+tag@example.com' or 'user.name@example.com' behavior is undefined.",
+            "suggestedTest": "Test cases: (1) Plus addressing: 'user+tag@example.com'; (2) Dots in localpart: 'user.name@example.com'; (3) Subdomain: 'user@mail.example.co.uk'; (4) Multiple subdomains handled correctly"
+          },
+          {
+            "type": "edge-case",
+            "location": "fixtures/clean-code.ts:createUser - Promise rejection",
+            "priority": "medium",
+            "reasoning": "If saveUser throws an error, it propagates uncaught. Without tests, it's unclear if the error handling is intentional or if the promise rejection is properly propagated to the caller.",
+            "suggestedTest": "Test cases: (1) saveUser throws error -> createUser promise rejects; (2) Error message/type is preserved; (3) User is not returned on error; (4) Caller can catch the error"
+          },
+          {
+            "type": "edge-case",
+            "location": "fixtures/clean-code.ts:generateId - Randomness quality",
+            "priority": "low",
+            "reasoning": "Uses Math.random() which is not cryptographically secure. For user IDs this may be acceptable, but without documentation or tests, the security implications are unclear.",
+            "suggestedTest": "Test cases: (1) Verify random portion distribution is reasonable (not too biased); (2) Document that this is not cryptographically secure; (3) Consider using crypto.randomBytes for security-critical IDs"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "The fixtures/clean-code.ts file is a new fixture file with NO existing test coverage. This is a demonstration/control fixture file intended to showcase clean code practices. All six functions and two interfaces are completely untested. The file contains validation logic, security sanitization, async database operations, and ID generation that require comprehensive test coverage to ensure correctness and security."
+      },
+      "refactorings": {
+        "file": "fixtures/clean-code.ts",
+        "suggestions": [
+          {
+            "type": "extract-function",
+            "location": "Lines 48-56 (createUser function validation block)",
+            "impact": "medium",
+            "description": "Extract input validation logic into a dedicated validation function. Currently, validation is embedded within the createUser function, making it harder to reuse and test independently. This violates the Single Responsibility Principle.",
+            "before": "export async function createUser(input: CreateUserInput): Promise<User> {\n  // Validate input\n  if (!input.email || !input.name) {\n    throw new Error('Email and name are required');\n  }\n\n  if (!isValidEmail(input.email)) {\n    throw new Error('Invalid email format');\n  }",
+            "after": "function validateCreateUserInput(input: CreateUserInput): void {\n  if (!input.email || !input.name) {\n    throw new Error('Email and name are required');\n  }\n\n  if (!isValidEmail(input.email)) {\n    throw new Error('Invalid email format');\n  }\n}\n\nexport async function createUser(input: CreateUserInput): Promise<User> {\n  validateCreateUserInput(input);",
+            "benefits": "Improves code modularity, makes validation logic reusable, enables independent testing of validation logic, and reduces the complexity of the createUser function. Following Single Responsibility Principle makes the code easier to maintain and extend."
+          },
+          {
+            "type": "modernize",
+            "location": "Line 24 (email regex pattern)",
+            "impact": "low",
+            "description": "The current email regex is overly simplistic and doesn't follow RFC 5322 standards. Consider using a more robust email validation approach or leveraging existing libraries designed for this purpose.",
+            "before": "const emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\nreturn emailRegex.test(email);",
+            "after": "// More robust email validation\nconst emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);\n\n// Or better yet, use a dedicated email validation library:\n// import validator from 'validator';\n// return validator.isEmail(email);",
+            "benefits": "Reduces false positives/negatives in email validation, aligns with industry standards, and improves security by properly validating user input. Using established libraries reduces maintenance burden and improves reliability."
+          },
+          {
+            "type": "simplify",
+            "location": "Lines 32-37 (sanitizeInput function)",
+            "impact": "low",
+            "description": "The sanitizeInput function could be simplified using a single regex replace with a callback or mapping object instead of multiple chained replace calls. This improves readability and performance.",
+            "before": "export function sanitizeInput(input: string): string {\n  return input\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#039;');\n}",
+            "after": "export function sanitizeInput(input: string): string {\n  const htmlEntityMap: Record<string, string> = {\n    '&': '&amp;',\n    '<': '&lt;',\n    '>': '&gt;',\n    '\"': '&quot;',\n    \"'\": '&#039;'\n  };\n  return input.replace(/[&<>\"']/g, (char) => htmlEntityMap[char]);\n}",
+            "benefits": "Reduces the number of regex passes over the string from 4 to 1, improving performance. The code is more maintainable as the entity mappings are clearly defined in one place. Easier to extend with additional HTML entities if needed. Also includes '&' escaping which should come first to avoid double-escaping."
+          },
+          {
+            "type": "extract-function",
+            "location": "Lines 61-66 (user object creation)",
+            "impact": "low",
+            "description": "Extract user object creation logic into a separate factory function. This separates concerns between validation/sanitization and object construction, making the code more testable and maintainable.",
+            "before": "const user: User = {\n  id: generateId(),\n  email: input.email.toLowerCase(),\n  name: sanitizedName,\n  createdAt: new Date()\n};",
+            "after": "function createUserObject(email: string, name: string): User {\n  return {\n    id: generateId(),\n    email: email.toLowerCase(),\n    name,\n    createdAt: new Date()\n  };\n}\n\nconst user = createUserObject(input.email, sanitizedName);",
+            "benefits": "Improves separation of concerns, makes the user object creation logic reusable and testable independently, reduces the cognitive complexity of the createUser function, and makes it easier to add additional logic to user creation in the future."
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Lines 48-73 (createUser function - overall structure)",
+            "impact": "high",
+            "description": "Consider implementing a custom error handling strategy using typed error classes instead of generic Error objects. This allows consumers to handle different error types specifically and improves debugging.",
+            "before": "if (!input.email || !input.name) {\n  throw new Error('Email and name are required');\n}\n\nif (!isValidEmail(input.email)) {\n  throw new Error('Invalid email format');\n}",
+            "after": "class ValidationError extends Error {\n  constructor(public field: string, message: string) {\n    super(message);\n    this.name = 'ValidationError';\n  }\n}\n\nif (!input.email || !input.name) {\n  throw new ValidationError('input', 'Email and name are required');\n}\n\nif (!isValidEmail(input.email)) {\n  throw new ValidationError('email', 'Invalid email format');\n}",
+            "benefits": "Enables granular error handling and recovery at the call site. Provides better error context and debugging information. Allows consumers to distinguish validation errors from other error types. Improves type safety and enables better error tracking/logging."
+          },
+          {
+            "type": "modernize",
+            "location": "Lines 76-80 (generateId function)",
+            "impact": "medium",
+            "description": "The current ID generation using Date.now() and Math.random() may have collision risks in high-concurrency scenarios. Consider using crypto.randomUUID() or a proven UUID library for better uniqueness guarantees.",
+            "before": "function generateId(): string {\n  return `user_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;\n}",
+            "after": "import { randomUUID } from 'crypto';\n\nfunction generateId(): string {\n  return `user_${randomUUID()}`;\n}\n\n// Or if you need timestamp-based IDs:\nfunction generateId(): string {\n  return `user_${Date.now()}_${crypto.getRandomValues(new Uint8Array(6)).toString()}`;\n}",
+            "benefits": "Significantly improves ID uniqueness guarantees across concurrent operations. The crypto.randomUUID() method is cryptographically secure and standardized. Reduces collision risk in distributed systems. Using established cryptographic libraries is more reliable than custom implementation."
+          },
+          {
+            "type": "rename",
+            "location": "Line 23 (isValidEmail function name)",
+            "impact": "low",
+            "description": "The function name 'isValidEmail' could be more specific about what 'valid' means in this context. It only performs format validation, not deep validation (like checking if the domain exists).",
+            "before": "export function isValidEmail(email: string): boolean",
+            "after": "export function isValidEmailFormat(email: string): boolean",
+            "benefits": "Improves code clarity by accurately describing what the function does. Prevents confusion about the depth of validation performed. Makes it clear to other developers that this doesn't verify email deliverability. Better aligns with the actual implementation."
+          },
+          {
+            "type": "simplify",
+            "location": "Lines 89-92 (saveUser function - query construction)",
+            "impact": "low",
+            "description": "The SQL query and params array should be defined using a configuration or constants object to avoid hardcoding and improve maintainability. Consider extracting database-related constants.",
+            "before": "const query = 'INSERT INTO users (id, email, name, created_at) VALUES ($1, $2, $3, $4)';\n  const params = [user.id, user.email, user.name, user.createdAt];",
+            "after": "const SQL_INSERT_USER = 'INSERT INTO users (id, email, name, created_at) VALUES ($1, $2, $3, $4)' as const;\n\n// In saveUser function:\nawait db.query(SQL_INSERT_USER, [user.id, user.email, user.name, user.createdAt]);",
+            "benefits": "Improves maintainability by centralizing SQL queries. Facilitates easier updates to database schema. Makes queries more discoverable through code search. Enables better static analysis tools. Using 'as const' provides better type safety."
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Line 51 (input validation - null/undefined checks)",
+            "impact": "medium",
+            "description": "The current validation using truthy checks (!input.email) doesn't distinguish between empty strings, null, and undefined. Consider using explicit null/undefined checks for more precise validation.",
+            "before": "if (!input.email || !input.name) {\n  throw new Error('Email and name are required');\n}",
+            "after": "if (!input.email?.trim() || !input.name?.trim()) {\n  throw new Error('Email and name are required');\n}\n\n// Or with stricter typing:\nif (input.email == null || input.email === '' || input.name == null || input.name === '') {\n  throw new Error('Email and name are required');\n}",
+            "benefits": "Prevents accepting whitespace-only strings as valid input. More explicit validation rules make intent clearer to readers. Better protection against edge cases. Aligns with defensive programming practices."
+          },
+          {
+            "type": "extract-function",
+            "location": "Line 60 (input.email.toLowerCase() normalization)",
+            "impact": "low",
+            "description": "Extract email normalization logic into a dedicated function to encapsulate this business rule and make it reusable across the codebase.",
+            "before": "email: input.email.toLowerCase(),",
+            "after": "function normalizeEmail(email: string): string {\n  return email.toLowerCase().trim();\n}\n\n// In createUserObject:\nemail: normalizeEmail(email),",
+            "benefits": "Centralizes email normalization logic, making it easier to extend (e.g., adding additional normalization rules). Improves testability. Reduces the chance of inconsistent email handling across the codebase. Makes the business rule explicit and documented."
+          }
+        ],
+        "summary": "The clean-code.ts file demonstrates generally good practices with well-structured code, proper validation, and security considerations. However, there are several meaningful refactoring opportunities to improve maintainability, performance, and code quality. The main areas for improvement include: extracting validation logic into a dedicated validator, optimizing the email regex pattern, using constants for magic strings, improving error handling with custom error types, and enhancing the ID generation strategy."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 1,
+    "overallScore": 82,
+    "criticalIssues": 0,
+    "highPriorityTests": 5,
+    "refactoringOpportunities": 10
+  },
+  "recommendations": [
+    {
+      "priority": "critical",
+      "category": "Testing",
+      "description": "Implement comprehensive test suite for critical security functions. The sanitizeInput function and createUser function require full test coverage, including edge cases for XSS prevention, validation logic, and async behavior. These are the foundation of the application's security posture.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Security",
+      "description": "Replace Math.random()-based ID generation with crypto.randomUUID() or crypto.randomBytes(). The current implementation is predictable and poses security risks for user enumeration attacks. This should be addressed before production deployment.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Security",
+      "description": "Improve email validation to use RFC 5322 compliant patterns or a dedicated validation library. The current regex allows invalid email formats like 'a@b.c' which may cause data quality and deliverability issues. Consider using an established library like 'validator.js'.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Testing",
+      "description": "Create unit tests for the isValidEmail function with comprehensive test cases covering valid formats, invalid formats, and RFC-compliant edge cases. Email validation is critical for data integrity.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Testing",
+      "description": "Create integration tests for the complete createUser workflow, verifying the interaction between validation, sanitization, ID generation, and database persistence. Include both success and failure scenarios.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Code Quality",
+      "description": "Refactor the createUser function by extracting validation logic into a dedicated validateCreateUserInput function. This improves separation of concerns, testability, and follows the Single Responsibility Principle.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Code Quality",
+      "description": "Optimize the sanitizeInput function by consolidating multiple replace calls into a single regex pass with a mapping object. This improves performance by reducing the number of string iterations from 4 to 1 and also adds proper '&' escaping.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Error Handling",
+      "description": "Implement custom error types (e.g., ValidationError) instead of generic Error objects. This enables granular error handling at the call site and provides better error context for debugging and logging.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Code Quality",
+      "description": "Add error handling for the saveUser function call in createUser. Currently, database errors are not caught, which could cause unhandled promise rejections. Implement try-catch or document why errors are allowed to propagate.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Best Practices",
+      "description": "Extract SQL query string into a named constant to improve maintainability and make database schema changes easier to track. Use 'as const' for better type safety.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-12-09T08:11:32.658Z",
+    "duration": 236277,
+    "agentVersions": {
+      "codeQualityAnalyzer": "1.0.0",
+      "testCoverageAnalyzer": "1.0.0",
+      "refactoringSuggester": "1.0.0"
+    }
+  }
+}

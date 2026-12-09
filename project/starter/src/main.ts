@@ -1,48 +1,102 @@
-import * as dotenv from 'dotenv';
 
-// Load environment variables
+import * as dotenv from 'dotenv';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { CodeReviewOrchestrator } from './orchestrator';
+import { ReportGenerator } from './utils/report-generator';
+
 dotenv.config();
 
-/**
- * Main entry point for the Claude Multi-Agent Code Review System
- * Usage: npm run dev <owner> <repo> <pr-number>
- */
 async function main() {
   const [owner, repo, prStr] = process.argv.slice(2);
 
-  // TODO: Validate command line arguments
-  // - Check if owner, repo, and prStr are provided
-  // - Convert prStr to number and validate it's a valid integer
-  // - Exit with error message if validation fails
+  if (!owner || !repo || !prStr) {
+    console.error('Usage: npm run dev -- <owner> <repo> <pr-number>');
+    process.exitCode = 1;
+    return;
+  }
 
-  // TODO: Validate authentication (choose ONE method)
-  // Students must have either:
-  //   - ANTHROPIC_API_KEY environment variable, OR
-  //   - AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY for Bedrock
-  //
-  // If using AWS Bedrock:
-  //   - Verify AWS_REGION is set
-  //   - Log: "🔐 Using AWS Bedrock authentication"
-  // If using Anthropic API:
-  //   - Log: "🔐 Using Anthropic API authentication"
-  // If neither method is configured:
-  //   - Exit with clear error message showing both options
+  const prNumber = Number(prStr);
 
-  // TODO: Validate ANTHROPIC_MODEL environment variable
-  // This is REQUIRED for both authentication methods
-  // - For AWS Bedrock: us.anthropic.claude-sonnet-4-5-20250929-v1:0
-  // - For Anthropic API: claude-sonnet-4-5-20250929
-  // Exit with error if not set
+  if (!Number.isInteger(prNumber) || prNumber <= 0) {
+    console.error('Error: Pull request number must be a positive integer.');
+    process.exitCode = 1;
+    return;
+  }
 
-  console.log('start here', owner, repo, prStr)
+  const hasAnthropicAuth = Boolean(process.env.ANTHROPIC_API_KEY);
+  const hasAwsAuth = Boolean(
+    process.env.AWS_ACCESS_KEY_ID &&
+    process.env.AWS_SECRET_ACCESS_KEY
+  );
+
+  if (hasAwsAuth && !hasAnthropicAuth) {
+    if (!process.env.AWS_REGION) {
+      console.error('Error: AWS_REGION is required for Bedrock.');
+      process.exitCode = 1;
+      return;
+    }
+
+    console.log('Using AWS Bedrock authentication');
+  } else if (hasAnthropicAuth) {
+    console.log('Using Anthropic API authentication');
+  } else {
+    console.error(
+      'Authentication required: configure ANTHROPIC_API_KEY or AWS credentials.'
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  const model = process.env.ANTHROPIC_MODEL;
+
+  if (!model) {
+    console.error('Error: ANTHROPIC_MODEL is required.');
+    process.exitCode = 1;
+    return;
+  }
+
   try {
-    // TODO: Create orchestrator instance
-    // TODO: Call .reviewPullRequest(owner, repo, prNumber);
-    // TODO: Generate formatted reports using ReportGenerator
-    // Hint: Use ReportGenerator to create Markdown, HTML, and JSON reports
-    // Save reports to 'reports/' directory with appropriate filenames
+    console.log(`Starting review of ${owner}/${repo}#${prNumber}`);
+
+    const orchestrator = new CodeReviewOrchestrator({ model });
+
+    const report = await orchestrator.reviewPullRequest(
+      owner,
+      repo,
+      prNumber
+    );
+
+    const generator = new ReportGenerator();
+
+    const markdown = generator.generateMarkdownReport(report);
+    const html = generator.generateHTMLReport(report);
+    const json = generator.generateJSONReport(report);
+
+    const reportsDirectory = path.resolve(
+      process.env.PROJECT_ROOT || process.cwd(),
+      'reports'
+    );
+
+    await mkdir(reportsDirectory, { recursive: true });
+
+    const filename = `${owner}_${repo}_${prNumber}`;
+
+    await Promise.all([
+      writeFile(path.join(reportsDirectory, `${filename}.md`), markdown, 'utf8'),
+      writeFile(path.join(reportsDirectory, `${filename}.html`), html, 'utf8'),
+      writeFile(path.join(reportsDirectory, `${filename}.json`), json, 'utf8'),
+    ]);
+
+    console.log('Review completed successfully.');
+    console.log(`Reports saved in: ${reportsDirectory}`);
   } catch (error) {
-    console.error('Error:', error);
+    console.error(
+      'Review failed:',
+      error instanceof Error ? error.message : error
+    );
+    process.exitCode = 1;
   }
 }
 
