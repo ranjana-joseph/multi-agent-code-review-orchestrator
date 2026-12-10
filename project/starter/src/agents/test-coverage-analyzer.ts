@@ -1,4 +1,3 @@
-
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 
 export const testCoverageAnalyzer: AgentDefinition = {
@@ -25,6 +24,6 @@ For each finding, provide:
 Do not invent test coverage statistics. Only report gaps supported by the available code and tests.
 
 Return findings in the required structured output format.`,
-  tools: ['Read', 'Grep', 'Glob'],
+  tools: ['Skill', 'Read', 'Grep', 'Glob'],
   model: 'inherit',
 };

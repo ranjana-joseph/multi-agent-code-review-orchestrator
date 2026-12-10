@@ -1,4 +1,3 @@
-
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 
 export const refactoringSuggester: AgentDefinition = {
@@ -26,6 +25,6 @@ For every suggestion, provide:
 Only suggest meaningful improvements. Do not recommend unnecessary refactoring.
 
 Return findings in the required structured output format.`,
-  tools: ['Read', 'Grep', 'Glob'],
+  tools: ['Skill', 'Read', 'Grep', 'Glob'],
   model: 'inherit',
 };

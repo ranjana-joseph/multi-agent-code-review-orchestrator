@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { CodeReviewOrchestrator } from './orchestrator';
 import { ReportGenerator } from './utils/report-generator';
+import { formatError } from './utils';
 
 dotenv.config();
 
@@ -92,10 +93,7 @@ async function main() {
     console.log('Review completed successfully.');
     console.log(`Reports saved in: ${reportsDirectory}`);
   } catch (error) {
-    console.error(
-      'Review failed:',
-      error instanceof Error ? error.message : error
-    );
+    console.error('Review failed:', formatError(error));
     process.exitCode = 1;
   }
 }

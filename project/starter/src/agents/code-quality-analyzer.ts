@@ -1,4 +1,3 @@
-
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 
 export const codeQualityAnalyzer: AgentDefinition = {
@@ -27,6 +26,6 @@ For every finding, provide:
 - Recommended fix
 
 Do not invent issues. Return findings in the required structured output format.`,
-  tools: ['Skill', 'mcp__eslint'],
+  tools: ['Skill', 'Read', 'Grep', 'Glob', 'mcp__eslint__lint-files'],
   model: 'inherit',
 };

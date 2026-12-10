@@ -12,6 +12,7 @@ import { refactoringSuggester } from './agents/refactoring-suggester';
 import { orchestratorPrompt } from './prompts';
 import { mcpServersConfig } from './config/mcp.config';
 import { logger } from './utils/logger';
+import { ReviewError, ErrorCodes, withRetry, withTimeout } from './utils';
 
 export interface OrchestratorOptions {
   model?: string;
@@ -46,7 +47,10 @@ export class CodeReviewOrchestrator {
     const startTime = Date.now();
 
     if (!owner || !repo || !Number.isInteger(prNumber) || prNumber <= 0) {
-      throw new Error('Invalid GitHub pull request details.');
+      throw new ReviewError(
+        'Invalid GitHub pull request details.',
+        ErrorCodes.VALIDATION_FAILED
+      );
     }
 
     logger.info(`Starting review for ${owner}/${repo}#${prNumber}`);
@@ -72,7 +76,9 @@ Important output requirements:
 - Do not omit required fields. Use empty arrays when there are no findings.
 - Do not invent findings or coverage statistics.`;
 
-    const result = query({
+    const executeReview = async (): Promise<unknown> => {
+      let structuredOutput: unknown;
+      const result = query({
       prompt,
       options: {
         model: this.options.model,
@@ -254,16 +260,32 @@ Important output requirements:
       },
     });
 
-    let structuredOutput: unknown;
-
-    for await (const message of result) {
+      for await (const message of result) {
       if (message.type === 'result' && message.subtype === 'success') {
         structuredOutput = message.structured_output;
       }
 
       if (message.type === 'result' && message.subtype !== 'success') {
-        throw new Error(`Review failed: ${message.subtype}`);
+        throw new ReviewError(
+          `Review failed: ${message.subtype}`,
+          ErrorCodes.AGENT_FAILED
+        );
       }
+      }
+
+      return structuredOutput;
+    };
+
+    const structuredOutput = await withRetry(
+      () => withTimeout(executeReview, 300000),
+      2
+    );
+
+    if (structuredOutput === undefined || structuredOutput === null) {
+      throw new ReviewError(
+        'The agent did not return structured output.',
+        ErrorCodes.STRUCTURED_OUTPUT_FAILED
+      );
     }
 
     if (structuredOutput && typeof structuredOutput === 'object') {
@@ -280,7 +302,10 @@ Important output requirements:
 
     if (!validation.success) {
       logger.error('Review report validation failed', validation.error);
-      throw new Error(`Invalid review report: ${validation.error.message}`);
+      throw new ReviewError(
+        `Invalid review report: ${validation.error.message}`,
+        ErrorCodes.VALIDATION_FAILED
+      );
     }
 
     const report = validation.data;
